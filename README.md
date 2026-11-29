@@ -86,6 +86,38 @@ Run the JavaScript service tests with:
 yarn test
 ```
 
+## Run the Solaward app
+
+Use Node.js 22.12 or later and the Phantom browser extension. From the repository
+root, start the API in one terminal with an RPC URL for the cluster where the
+escrow program is deployed:
+
+```bash
+yarn install
+SOLANA_RPC_URL='<your devnet RPC URL>' yarn start
+```
+
+In a second terminal, set up the frontend:
+
+```bash
+cd app
+npm install
+cp -n .env.example .env.local
+```
+
+Set `SOLANA_RPC_URL` in `app/.env.local` to the same RPC URL used by the API.
+The defaults are `SOLANA_CLUSTER=devnet` and `SOLCROW_API_URL=http://127.0.0.1:3000`.
+If you use a local validator for both services, set `SOLANA_CLUSTER=localnet`.
+Signing on localnet requires Phantom to advertise localnet support.
+
+```bash
+npm run dev
+```
+
+Open [localhost:5173](http://localhost:5173). For devnet, enable testnet mode in
+Phantom and select Solana Devnet, then connect your wallet. The signing wallet
+needs SOL on the selected cluster to pay fees and any account rent.
+
 ## Instructions
 
 ### `make`

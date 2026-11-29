@@ -1,0 +1,19 @@
+{
+  "name": "solaward",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "lint": "node --check src/main.js && node --check src/transactions.js && node --check vite.config.js"
+  },
+  "dependencies": {
+    "@solana/kit": "^8.5.0",
+    "@wallet-standard/app": "^1.1.1"
+  },
+  "devDependencies": {
+    "vite": "^8.1.0"
+  },
+  "engines": { "node": ">=22.12.0" }
+}
