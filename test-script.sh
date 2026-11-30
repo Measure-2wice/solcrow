@@ -2,7 +2,8 @@
 set -euo pipefail
 
 # % RPC_URL=https://api.devnet.solana.com MINT=2aD5iL9RwRZkMY9dXFK6H9hMLYKLeQDJ72eBa2ycFktb ./test-script.sh
-# Erxbd7kHKe6x6Su7a5UfMfEtGgU5jxfCn37LaZfaNenz
+# spl-token transfer 2aD5iL9RwRZkMY9dXFK6H9hMLYKLeQDJ72eBa2ycFktb 10 H6txH42bMX7hzUafNs8y9CanqC3Z5Cxd6Axs5ECayDA8
+# localnet mint Erxbd7kHKe6x6Su7a5UfMfEtGgU5jxfCn37LaZfaNenz
 
 RPC_URL="${RPC_URL:-http://127.0.0.1:8899}"
 API_URL="${API_URL:-http://localhost:3000}"
