@@ -67,7 +67,7 @@ test("service builds unsigned make, take, and refund transactions from escrow st
   const connection = new Connection("http://127.0.0.1:8899");
   connection.getAccountInfo = async (address) => {
     if (address.equals(escrowAddress)) {
-      return { owner: programId, data: escrowData };
+      return { owner: programId, data: new Uint8Array(escrowData) };
     }
     if (address.equals(mint)) {
       return { owner: tokenProgram, data: mintData };

@@ -63,3 +63,4 @@ curl --fail --silent --show-error \
 
 # Simulates, signs with id.json, submits, and confirms the transaction.
 RPC_URL="$RPC_URL" node submit-make.mjs "$RESPONSE_FILE"
+printf 'Claim inputs\n  Maker: %s\n  Seed: %s\n' "$MAKER" "$SEED"

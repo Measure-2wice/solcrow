@@ -246,13 +246,14 @@ export class EscrowService {
     if (!account.owner.equals(this.programId)) {
       throw new HttpError(400, "Escrow account is not owned by this program");
     }
-    const expectedDiscriminator = Buffer.from(idl.accounts[0].discriminator);
-    if (account.data.length !== ESCROW_ACCOUNT_SIZE || !account.data.subarray(0, expectedDiscriminator.length).equals(expectedDiscriminator)) {
+    const data = account.data;
+    const expectedDiscriminator = idl.accounts[0].discriminator;
+    if (data.length !== ESCROW_ACCOUNT_SIZE || !expectedDiscriminator.every((byte, index) => data[index] === byte)) {
       throw new HttpError(400, "Escrow account data does not match the program IDL");
     }
 
-    const data = account.data;
-    const storedSeed = data.readBigUInt64LE(1);
+    const view = new DataView(data.buffer, data.byteOffset, data.byteLength);
+    const storedSeed = view.getBigUint64(1, true);
     const storedMaker = new PublicKey(data.subarray(9, 41));
     if (storedSeed !== seed || !storedMaker.equals(maker)) {
       throw new HttpError(400, "Escrow account fields do not match its derived address");
@@ -262,7 +263,7 @@ export class EscrowService {
       seed: storedSeed,
       maker: storedMaker,
       mint: new PublicKey(data.subarray(41, 73)),
-      amount: data.readBigUInt64LE(73),
+      amount: view.getBigUint64(73, true),
       bump: data[81],
     };
   }
