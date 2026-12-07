@@ -17,8 +17,9 @@ import {
 
 export const cluster = __SOLANA_CLUSTER__;
 const rpc = createClient().use(() => ({
-  rpc: createSolanaRpc(new URL('/api/rpc', location.origin).href),
+  rpc: createSolanaRpc(__SOLANA_RPC_URL__),
 })).rpc;
+const apiUrl = __SOLCROW_API_URL__;
 
 const program = address('kWEt7FsG2q3uhWYKadycaobTVK4AtqBkxQxiTRvBzUF');
 const associated = address('ATokenGPvbdGVxr1b2hvZbsiqW5xWH25efTNsLJA8knL');
@@ -44,7 +45,7 @@ export function integer(value, label, positive = false) {
 }
 
 export async function api(path, body) {
-  const response = await fetch(`/api/solcrow${path}`, body && {
+  const response = await fetch(`${apiUrl}${path}`, body && {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(body),

@@ -15,4 +15,14 @@ The signing wallet needs SOL for fees and any account rent charged by the action
 
 ## Build
 
-Run `npm run lint` and `npm run build`. The built frontend expects same-origin routes at `/api/solcrow` and `/api/rpc`. Vite configures both for local development and preview, keeping the upstream RPC URL out of the browser bundle.
+For local development and preview, Vite proxies `/api/solcrow` and `/api/rpc` using the URLs in `.env.local`.
+
+For GitHub Pages, build with the public API and an HTTPS RPC URL:
+
+```bash
+SOLCROW_API_URL=https://solcrow-bf9eaa85e520.herokuapp.com \
+SOLANA_RPC_URL=https://api.devnet.solana.com \
+npm run build
+```
+
+The production bundle uses those URLs directly and targets the `/solcrow/` project-site path. The API allows browser requests only from `https://measure-2wice.github.io`; RPC URLs and API URLs embedded in a static build are public.

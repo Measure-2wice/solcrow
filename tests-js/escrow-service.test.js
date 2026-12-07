@@ -165,6 +165,24 @@ test("REST API returns health and maps service errors to HTTP responses", async 
   assert.equal(health.status, 200);
   assert.deepEqual(await health.json(), { status: "ok" });
 
+  const pagesOrigin = "https://measure-2wice.github.io";
+  const pagesHealth = await fetch(`${url}/health`, { headers: { Origin: pagesOrigin } });
+  assert.equal(pagesHealth.headers.get("access-control-allow-origin"), pagesOrigin);
+  const preflight = await fetch(`${url}/escrows/make/transaction`, {
+    method: "OPTIONS",
+    headers: {
+      Origin: pagesOrigin,
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type",
+    },
+  });
+  assert.equal(preflight.status, 204);
+  assert.equal(preflight.headers.get("access-control-allow-methods"), "GET, POST, OPTIONS");
+  const disallowed = await fetch(`${url}/health`, {
+    headers: { Origin: "https://example.com" },
+  });
+  assert.equal(disallowed.headers.get("access-control-allow-origin"), null);
+
   const missing = await fetch(`${url}/escrows/${maker.toBase58()}/42`);
   assert.equal(missing.status, 404);
   assert.deepEqual(await missing.json(), { error: "Escrow was not found" });

@@ -1,9 +1,24 @@
 import express from "express";
 import { HttpError } from "./escrow-service.js";
 
+const pagesOrigin = "https://measure-2wice.github.io";
+
 export function createApp(service) {
   const app = express();
   app.disable("x-powered-by");
+  app.use((request, response, next) => {
+    response.vary("Origin");
+    const origin = request.get("Origin");
+    if (origin === pagesOrigin) {
+      response.set("Access-Control-Allow-Origin", pagesOrigin);
+      response.set("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
+      response.set("Access-Control-Allow-Headers", "Content-Type");
+    }
+    if (request.method === "OPTIONS") {
+      return response.sendStatus(origin === pagesOrigin ? 204 : 403);
+    }
+    next();
+  });
   app.use(express.json({ limit: "16kb" }));
 
   app.get("/health", (_request, response) => {
