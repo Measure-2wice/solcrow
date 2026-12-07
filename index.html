@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="theme-color" content="#152c37">
+    <title>Solaward | Solcrow escrow</title>
+    <script type="module" crossorigin src="/solcrow/assets/index-DDZzwgSs.js"></script>
+    <link rel="stylesheet" crossorigin href="/solcrow/assets/index-BzX4WBCe.css">
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="topbar-inner">
+        <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Solaward</div>
+        <div class="wallet">
+          <span id="cluster" class="cluster"></span>
+          <button id="wallet" type="button" class="wallet-button">Connect Phantom</button>
+        </div>
+      </div>
+    </header>
+    <main>
+      <div class="intro">
+        <h1>Solcrow escrow</h1>
+        <p>Deposit, claim, or refund tokens with your Phantom wallet.</p>
+      </div>
+      <div class="workspace">
+        <section class="panel" aria-labelledby="action-title">
+          <nav aria-label="Escrow actions">
+            <button type="button" data-action="make" aria-pressed="true">Create</button>
+            <button type="button" data-action="take" aria-pressed="false">Claim</button>
+            <button type="button" data-action="refund" aria-pressed="false">Refund</button>
+            <button type="button" data-action="lookup" aria-pressed="false">Look up</button>
+          </nav>
+          <div class="panel-body">
+            <h2 id="action-title">Create escrow</h2>
+            <p id="action-description"></p>
+            <form id="escrow-form">
+              <label id="maker-field" hidden>Maker address
+                <input name="maker" maxlength="44" spellcheck="false" autocomplete="off" required>
+              </label>
+              <label id="mint-field">Token mint
+                <input name="mint" maxlength="44" spellcheck="false" autocomplete="off" required>
+              </label>
+              <label id="amount-field">Amount in base units
+                <input name="amount" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>
+                <small>Enter the token’s smallest units as a whole number.</small>
+              </label>
+              <label>Escrow seed
+                <span class="seed-row">
+                  <input name="seed" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>
+                  <button id="generate" type="button" class="secondary">Generate</button>
+                </span>
+              </label>
+              <button id="prepare" class="primary" type="submit">Review transaction</button>
+            </form>
+          </div>
+        </section>
+        <section class="receipt" aria-labelledby="receipt-title">
+          <h2 id="receipt-title">Transaction review</h2>
+          <p id="receipt-note">Prepare an escrow action to see the transaction details here.</p>
+          <dl id="details" hidden></dl>
+          <button id="sign" type="button" class="primary" hidden>Sign in Phantom</button>
+          <button id="check" type="button" class="secondary" hidden>Check confirmation</button>
+          <p id="status" role="status" aria-live="polite"></p>
+        </section>
+      </div>
+    </main>
+  </body>
+</html>
