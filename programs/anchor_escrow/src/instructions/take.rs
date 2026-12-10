@@ -83,6 +83,12 @@ impl<'info> Take<'info> {
 }
 
 pub fn handler(ctx: Context<Take>) -> Result<()> {
+    let now = Clock::get()?.unix_timestamp;
+    require!(
+        now >= ctx.accounts.escrow.unlock_at,
+        EscrowError::StillLocked
+    );
+
     ctx.accounts.withdraw_and_close_vault()?;
     Ok(())
 }

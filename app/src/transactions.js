@@ -7,12 +7,14 @@ import {
   getAddressEncoder,
   getBase58Decoder,
   getCompiledTransactionMessageDecoder,
+  getI64Encoder,
   getProgramDerivedAddress,
   getTransactionDecoder,
   getTransactionEncoder,
   getU64Encoder,
   setTransactionMessageComputeUnitLimit,
   setTransactionMessageComputeUnitPrice,
+  setTransactionMessageLifetimeUsingBlockhash,
 } from '@solana/kit';
 
 export const cluster = __SOLANA_CLUSTER__;
@@ -32,6 +34,7 @@ const discriminators = {
 };
 const addressBytes = getAddressEncoder();
 const u64Bytes = getU64Encoder();
+const i64Bytes = getI64Encoder();
 
 export function integer(value, label, positive = false) {
   if (typeof value !== 'string' || !/^\d{1,20}$/.test(value)) {
@@ -84,6 +87,7 @@ export async function lookup(maker, seed) {
   assert(tokens.includes(escrow.tokenProgram), 'Solcrow returned an unsupported escrow token program.');
   address(escrow.mint);
   integer(escrow.amount, 'Amount', true);
+  integer(escrow.unlockAt, 'Unlock time', true);
   assert(escrow.vault === await ata(escrow.address, escrow.mint, escrow.tokenProgram),
     'Solcrow returned a vault address that does not match the escrow.');
   return escrow;
@@ -149,7 +153,11 @@ export async function prepare(action, input, payer, escrow) {
   const data = [...discriminators[action]];
   let accounts;
   if (make) {
-    data.push(...u64Bytes.encode(BigInt(input.seed)), ...u64Bytes.encode(BigInt(input.amount)));
+    data.push(
+      ...u64Bytes.encode(BigInt(input.seed)),
+      ...u64Bytes.encode(BigInt(input.amount)),
+      ...i64Bytes.encode(BigInt(input.unlockAt)),
+    );
     assertInstruction(message, instructions[0], associated, [payer, payerAta, payer, mint, system, tokenProgram], [1]);
     accounts = [payer, derivedEscrow, mint, payerAta, vault];
   } else if (action === 'take') {
@@ -170,13 +178,29 @@ export async function prepare(action, input, payer, escrow) {
     throw error;
   });
   await networkVerified;
-  const { unitsConsumed } = await simulate(result.transaction);
+  const { value: mintAccount } = await rpc.getAccountInfo(mint, {
+    encoding: 'base64',
+    commitment: 'confirmed',
+  }).send();
+  assert(mintAccount, 'Mint is missing from the selected network. Check that the Solcrow API and app use the same RPC network.');
+  assert(mintAccount.owner === tokenProgram,
+    `Mint is owned by ${mintAccount.owner} on the selected network, but the transaction uses ${tokenProgram}. Check that the Solcrow API and app use the same RPC network.`);
+
+  const { value: latestBlockhash } = await rpc.getLatestBlockhash({ commitment: 'confirmed' }).send();
+  const freshMessage = setTransactionMessageLifetimeUsingBlockhash(
+    latestBlockhash,
+    decompileTransactionMessage(message, {
+      lastValidBlockHeight: BigInt(result.lastValidBlockHeight),
+    }),
+  );
+  const freshTransaction = compileTransaction(freshMessage);
+  const { unitsConsumed } = await simulate(toBase64(getTransactionEncoder().encode(freshTransaction)));
   assert(typeof unitsConsumed === 'bigint' && unitsConsumed > 0n && unitsConsumed <= 1_400_000n,
     'Simulation succeeded, but the RPC returned a missing or invalid compute unit count.');
   const limit = Math.min(1_400_000, Math.ceil(Number(unitsConsumed) * 1.15));
-  const lastValidBlockHeight = BigInt(result.lastValidBlockHeight);
+  const lastValidBlockHeight = latestBlockhash.lastValidBlockHeight;
   const budgetedMessage = setTransactionMessageComputeUnitLimit(
-    limit, decompileTransactionMessage(message, { lastValidBlockHeight }),
+    limit, freshMessage,
   );
   // Set the price before review so the wallet sees an explicit priority fee.
   const withBudget = compileTransaction(setTransactionMessageComputeUnitPrice(0n, budgetedMessage));
@@ -189,6 +213,7 @@ export async function prepare(action, input, payer, escrow) {
     mint,
     tokenProgram,
     amount: escrow?.amount ?? input.amount,
+    unlockAt: input.unlockAt,
     recipient: make ? vault : payer,
     escrow: derivedEscrow,
     feePayer: payer,

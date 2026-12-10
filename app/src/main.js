@@ -12,7 +12,7 @@ const signButton = byId('sign');
 const checkButton = byId('check');
 const labels = {
   make: ['Create escrow', 'Deposit tokens into a new escrow. Keep the seed for lookup and refund.'],
-  take: ['Claim escrow', 'Enter the maker’s address and seed to claim the deposited tokens.'],
+  take: ['Claim escrow', 'Enter the maker’s address and seed. Tokens are claimable after the escrow unlocks.'],
   refund: ['Refund escrow', 'Enter the seed for an escrow created by your connected wallet.'],
   lookup: ['Look up escrow', 'Find an escrow by its maker address and seed.'],
 };
@@ -78,6 +78,7 @@ function select(next) {
   byId('maker-field').hidden = !['take', 'lookup'].includes(action);
   byId('mint-field').hidden = action !== 'make';
   byId('amount-field').hidden = action !== 'make';
+  byId('unlock-field').hidden = action !== 'make';
   byId('generate').hidden = action !== 'make';
   for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.action === action));
   clearReview();
@@ -151,6 +152,7 @@ function escrowDetails(escrow) {
     ['Token mint', escrow.mint],
     ['Token program', escrow.tokenProgram],
     ['Amount in base units', escrow.amount],
+    ['Take available at', new Date(Number(escrow.unlockAt) * 1000).toLocaleString()],
     ['Vault', escrow.vault],
   ];
 }
@@ -168,6 +170,11 @@ form.addEventListener('submit', (event) => {
     if (action === 'make') {
       input.mint = address(data.get('mint').trim());
       input.amount = integer(data.get('amount'), 'Amount', true);
+      const unlockAtMilliseconds = Date.parse(data.get('unlockAt'));
+      if (!Number.isFinite(unlockAtMilliseconds) || unlockAtMilliseconds <= Date.now()) {
+        throw new Error('Choose a future time for the escrow unlock.');
+      }
+      input.unlockAt = String(Math.floor(unlockAtMilliseconds / 1000));
     } else if (action === 'take') {
       input.taker = signer.address;
     }
@@ -190,6 +197,9 @@ form.addEventListener('submit', (event) => {
       ['Seed', seed],
       [action === 'make' ? 'Recipient vault' : 'Recipient wallet', prepared.recipient],
       ['Amount in base units', prepared.amount],
+      ...(action === 'make'
+        ? [['Take available at', new Date(Number(prepared.unlockAt) * 1000).toLocaleString()]]
+        : []),
       ['Token mint', prepared.mint],
       ['Token program', prepared.tokenProgram],
       ['Fee payer', prepared.feePayer],

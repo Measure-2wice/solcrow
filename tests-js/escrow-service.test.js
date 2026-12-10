@@ -13,6 +13,7 @@ import {
   EscrowService,
   HttpError,
   parseU64,
+  parseUnixTimestamp,
 } from "../src/escrow-service.js";
 
 const maker = new PublicKey("11111111111111111111111111111111");
@@ -36,6 +37,13 @@ test("parseU64 rejects malformed and out-of-range values", () => {
   }
 });
 
+test("parseUnixTimestamp accepts signed 64-bit timestamps and rejects invalid values", () => {
+  assert.equal(parseUnixTimestamp("4102444800", "unlockAt"), 4102444800n);
+  for (const value of ["-1", "1.5", "01", "9223372036854775808"]) {
+    assert.throws(() => parseUnixTimestamp(value, "unlockAt"), { status: 400 });
+  }
+});
+
 test("PDA derivation is stable and associated accounts include the token program", () => {
   assert.equal(
     deriveEscrowAddress(maker, "42").toBase58(),
@@ -54,13 +62,15 @@ test("PDA derivation is stable and associated accounts include the token program
 test("service builds unsigned make, take, and refund transactions from escrow state", async () => {
   const seed = 42n;
   const escrowAddress = deriveEscrowAddress(maker, seed.toString());
-  const escrowData = Buffer.alloc(82);
+  const unlockAt = 4_102_444_800n;
+  const escrowData = Buffer.alloc(90);
   escrowData[0] = idl.accounts[0].discriminator[0];
   escrowData.writeBigUInt64LE(seed, 1);
   Buffer.from(maker.toBytes()).copy(escrowData, 9);
   Buffer.from(mint.toBytes()).copy(escrowData, 41);
   escrowData.writeBigUInt64LE(1_000_000n, 73);
-  escrowData[81] = 255;
+  escrowData.writeBigInt64LE(unlockAt, 81);
+  escrowData[89] = 255;
 
   const mintData = Buffer.alloc(82);
   mintData[45] = 1;
@@ -77,11 +87,20 @@ test("service builds unsigned make, take, and refund transactions from escrow st
   connection.getLatestBlockhash = async () => ({ blockhash, lastValidBlockHeight: 999 });
   const service = new EscrowService(connection);
 
+  await assert.rejects(() => service.buildMakeTransaction({
+    maker: maker.toBase58(),
+    mint: mint.toBase58(),
+    seed: "8",
+    amount: "1000000",
+    unlockAt: "1",
+  }), { status: 400 });
+
   const make = await service.buildMakeTransaction({
     maker: maker.toBase58(),
     mint: mint.toBase58(),
     seed: "7",
     amount: "1000000",
+    unlockAt: unlockAt.toString(),
   });
   let makeTransaction = Transaction.from(Buffer.from(make.transaction, "base64"));
   const createAtaInstruction = makeTransaction.instructions[0];
@@ -113,6 +132,7 @@ test("service builds unsigned make, take, and refund transactions from escrow st
   );
   assert.equal(makeData.readBigUInt64LE(8), 7n);
   assert.equal(makeData.readBigUInt64LE(16), 1_000_000n);
+  assert.equal(makeData.readBigInt64LE(24), unlockAt);
   assert.equal(makeInstruction.keys.length, 8);
 
   const take = await service.buildTakeTransaction({
@@ -143,6 +163,7 @@ test("service builds unsigned make, take, and refund transactions from escrow st
   const escrow = await service.getEscrow({ maker: maker.toBase58(), seed: seed.toString() });
   assert.equal(escrow.address, escrowAddress.toBase58());
   assert.equal(escrow.amount, "1000000");
+  assert.equal(escrow.unlockAt, unlockAt.toString());
   assert.equal(escrow.mint, mint.toBase58());
   assert.equal(escrow.vault, deriveAssociatedTokenAddress(escrowAddress, mint, tokenProgram).toBase58());
 });

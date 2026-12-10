@@ -47,12 +47,13 @@ pub struct Make<'info> {
 }
 
 impl<'info> Make<'info> {
-    fn populate_escrow(&mut self, seed: u64, amount: u64, bump: u8) -> Result<()> {
+    fn populate_escrow(&mut self, seed: u64, amount: u64, unlock_at: i64, bump: u8) -> Result<()> {
         self.escrow.set_inner(Escrow {
             seed,
             maker: self.maker.key(),
             mint: self.mint.key(),
             amount,
+            unlock_at,
             bump,
         });
         Ok(())
@@ -75,11 +76,15 @@ impl<'info> Make<'info> {
     }
 }
 
-pub fn handler(ctx: Context<Make>, seed: u64, amount: u64) -> Result<()> {
+pub fn handler(ctx: Context<Make>, seed: u64, amount: u64, unlock_at: i64) -> Result<()> {
     require_gt!(amount, 0, EscrowError::InvalidAmount);
+    require!(
+        unlock_at > Clock::get()?.unix_timestamp,
+        EscrowError::UnlockInThePast
+    );
 
     ctx.accounts
-        .populate_escrow(seed, amount, ctx.bumps.escrow)?;
+        .populate_escrow(seed, amount, unlock_at, ctx.bumps.escrow)?;
     ctx.accounts.deposit_tokens(amount)?;
     Ok(())
 }

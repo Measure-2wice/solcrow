@@ -6,7 +6,8 @@ const ASSOCIATED_TOKEN_PROGRAM_ID = new PublicKey("ATokenGPvbdGVxr1b2hvZbsiqW5xW
 const TOKEN_PROGRAM_ID = new PublicKey("TokenkegQfeZyiNwAJbNbGKPFXCWuBvf9Ss623VQ5DA");
 const TOKEN_2022_PROGRAM_ID = new PublicKey("TokenzQdBNbLqP5VEhdkAS6EPFLC1PHnBqCXEpPxuEb");
 const U64_MAX = (1n << 64n) - 1n;
-const ESCROW_ACCOUNT_SIZE = 82;
+const I64_MAX = (1n << 63n) - 1n;
+const ESCROW_ACCOUNT_SIZE = 90;
 
 export class HttpError extends Error {
   constructor(status, message) {
@@ -33,6 +34,21 @@ export function parseU64(value, fieldName) {
   const parsed = BigInt(text);
   if (parsed > U64_MAX) {
     throw new HttpError(400, `${fieldName} exceeds the u64 limit`);
+  }
+  return parsed;
+}
+
+export function parseUnixTimestamp(value, fieldName) {
+  const text = typeof value === "number" && Number.isSafeInteger(value)
+    ? String(value)
+    : value;
+  if (typeof text !== "string" || !/^(0|[1-9]\d*)$/.test(text)) {
+    throw new HttpError(400, `${fieldName} must be a non-negative integer string`);
+  }
+
+  const parsed = BigInt(text);
+  if (parsed > I64_MAX) {
+    throw new HttpError(400, `${fieldName} exceeds the i64 limit`);
   }
   return parsed;
 }
@@ -212,6 +228,12 @@ function createIdempotentAssociatedTokenAccountInstruction(payer, associatedToke
   });
 }
 
+function signedI64Bytes(value) {
+  const bytes = Buffer.alloc(8);
+  bytes.writeBigInt64LE(value);
+  return bytes;
+}
+
 export class EscrowService {
   constructor(connection) {
     if (!(connection instanceof Connection)) {
@@ -264,7 +286,8 @@ export class EscrowService {
       maker: storedMaker,
       mint: new PublicKey(data.subarray(41, 73)),
       amount: view.getBigUint64(73, true),
-      bump: data[81],
+      unlockAt: view.getBigInt64(81, true),
+      bump: data[89],
     };
   }
 
@@ -301,19 +324,30 @@ export class EscrowService {
       mint: escrow.mint.toBase58(),
       seed: escrow.seed.toString(),
       amount: escrow.amount.toString(),
+      unlockAt: escrow.unlockAt.toString(),
       bump: escrow.bump,
       vault: deriveAssociatedTokenAddress(escrow.address, escrow.mint, tokenProgram).toBase58(),
       tokenProgram: tokenProgram.toBase58(),
     };
   }
 
-  async buildMakeTransaction({ maker: makerInput, mint: mintInput, seed: seedInput, amount: amountInput }) {
+  async buildMakeTransaction({
+    maker: makerInput,
+    mint: mintInput,
+    seed: seedInput,
+    amount: amountInput,
+    unlockAt: unlockAtInput,
+  }) {
     const maker = publicKey(makerInput, "maker");
     const mint = publicKey(mintInput, "mint");
     const seed = parseU64(seedInput, "seed");
     const amount = parseU64(amountInput, "amount");
     if (amount === 0n) {
       throw new HttpError(400, "amount must be greater than zero");
+    }
+    const unlockAt = parseUnixTimestamp(unlockAtInput, "unlockAt");
+    if (unlockAt <= BigInt(Math.floor(Date.now() / 1000))) {
+      throw new HttpError(400, "unlockAt must be in the future");
     }
 
     const escrow = deriveEscrowAddress(maker, seed, this.programId);
@@ -339,7 +373,7 @@ export class EscrowService {
       accountMeta(ASSOCIATED_TOKEN_PROGRAM_ID),
       accountMeta(tokenProgram),
       accountMeta(SystemProgram.programId),
-    ], [u64Bytes(seed), u64Bytes(amount)]);
+    ], [u64Bytes(seed), u64Bytes(amount), signedI64Bytes(unlockAt)]);
 
     return this.#unsignedTransaction([createMakerAta, instruction], maker, await this.#blockhash());
   }

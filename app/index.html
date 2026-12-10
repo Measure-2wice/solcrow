@@ -44,6 +44,10 @@
                 <input name="amount" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>
                 <small>Enter the token’s smallest units as a whole number.</small>
               </label>
+              <label id="unlock-field">Take available at
+                <input name="unlockAt" type="datetime-local" required>
+                <small>The maker can refund at any time; takers can claim at or after this time.</small>
+              </label>
               <label>Escrow seed
                 <span class="seed-row">
                   <input name="seed" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>

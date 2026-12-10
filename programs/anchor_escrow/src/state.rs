@@ -7,5 +7,6 @@ pub struct Escrow {
     pub maker: Pubkey,
     pub mint: Pubkey,
     pub amount: u64,
+    pub unlock_at: i64,
     pub bump: u8,
 }

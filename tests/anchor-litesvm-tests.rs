@@ -1,8 +1,8 @@
 #![allow(unexpected_cfgs)]
 
+use anchor_lang::{self, prelude::Clock, system_program};
 use anchor_litesvm::{AnchorLiteSVM, Signer};
 use litesvm_utils::{AssertionHelpers, TestHelpers};
-use anchor_lang::{self, system_program};
 use spl_associated_token_account::get_associated_token_address;
 use spl_token;
 
@@ -26,6 +26,7 @@ fn test_escrow_make_and_take() {
     // ============================================================================
     let maker = ctx.svm.create_funded_account(10_000_000_000).unwrap(); // 10 SOL
     let taker = ctx.svm.create_funded_account(10_000_000_000).unwrap(); // 10 SOL
+    let blocked_taker = ctx.svm.create_funded_account(10_000_000_000).unwrap();
 
     // ============================================================================
     // 3. Create token mints and funded token accounts
@@ -33,7 +34,8 @@ fn test_escrow_make_and_take() {
     let mint = ctx.svm.create_token_mint(&maker, 9).unwrap();
 
     // Maker's account for mint_a (will deposit into escrow)
-    let maker_ata = ctx.svm
+    let maker_ata = ctx
+        .svm
         .create_associated_token_account(&mint.pubkey(), &maker)
         .unwrap();
     ctx.svm
@@ -44,13 +46,15 @@ fn test_escrow_make_and_take() {
     // 4. Build and execute "Make" instruction
     // ============================================================================
     let seed: u64 = 42;
+    let unlock_at = 1_000;
     let escrow_pda = ctx.svm.get_pda(
         &[b"escrow", maker.pubkey().as_ref(), &seed.to_le_bytes()],
         &program_id,
     );
     let vault = get_associated_token_address(&escrow_pda, &mint.pubkey());
 
-    let make_ix = ctx.program()
+    let make_ix = ctx
+        .program()
         .accounts(anchor_escrow::client::accounts::Make {
             maker: maker.pubkey(),
             escrow: escrow_pda,
@@ -64,6 +68,7 @@ fn test_escrow_make_and_take() {
         .args(anchor_escrow::client::args::Make {
             seed,
             amount: 1_000_000_000, // 1.0 tokens
+            unlock_at,
         })
         .instruction()
         .unwrap();
@@ -73,7 +78,10 @@ fn test_escrow_make_and_take() {
         .assert_success();
 
     // Verify escrow was created and tokens were transferred
-    assert!(ctx.account_exists(&escrow_pda), "Escrow account should exist");
+    assert!(
+        ctx.account_exists(&escrow_pda),
+        "Escrow account should exist"
+    );
     ctx.svm.assert_token_balance(&vault, 1_000_000_000);
     ctx.svm.assert_token_balance(&maker_ata, 0);
 
@@ -82,7 +90,30 @@ fn test_escrow_make_and_take() {
     // ============================================================================
     let taker_ata = get_associated_token_address(&taker.pubkey(), &mint.pubkey());
 
-    let take_ix = ctx.program()
+    let blocked_taker_ata = get_associated_token_address(&blocked_taker.pubkey(), &mint.pubkey());
+    let blocked_take_ix = ctx
+        .program()
+        .accounts(anchor_escrow::client::accounts::Take {
+            taker: blocked_taker.pubkey(),
+            maker: maker.pubkey(),
+            escrow: escrow_pda,
+            mint: mint.pubkey(),
+            vault,
+            taker_ata: blocked_taker_ata,
+            associated_token_program: spl_associated_token_account::id(),
+            token_program: spl_token::id(),
+            system_program: system_program::ID,
+        })
+        .args(anchor_escrow::client::args::Take {})
+        .instruction()
+        .unwrap();
+
+    ctx.execute_instruction(blocked_take_ix, &[&blocked_taker])
+        .unwrap()
+        .assert_failure();
+
+    let take_ix = ctx
+        .program()
         .accounts(anchor_escrow::client::accounts::Take {
             taker: taker.pubkey(),
             maker: maker.pubkey(),
@@ -97,6 +128,11 @@ fn test_escrow_make_and_take() {
         .args(anchor_escrow::client::args::Take {})
         .instruction()
         .unwrap();
+
+    ctx.svm.set_sysvar(&Clock {
+        unix_timestamp: unlock_at,
+        ..Clock::default()
+    });
 
     ctx.execute_instruction(take_ix, &[&taker])
         .unwrap()
