@@ -5,8 +5,8 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="theme-color" content="#152c37">
     <title>Solaward | Solcrow escrow</title>
-    <script type="module" crossorigin src="/solcrow/assets/index-34-xGMth.js"></script>
-    <link rel="stylesheet" crossorigin href="/solcrow/assets/index-BzX4WBCe.css">
+    <script type="module" crossorigin src="/solcrow/assets/index-CgQd1bmX.js"></script>
+    <link rel="stylesheet" crossorigin href="/solcrow/assets/index-CYffCZZb.css">
   </head>
   <body>
     <header class="topbar">
@@ -38,12 +38,22 @@
               <label id="maker-field" hidden>Maker address
                 <input name="maker" maxlength="44" spellcheck="false" autocomplete="off" required>
               </label>
-              <label id="mint-field">Token mint
+              <div id="amount-field" class="amount-row">
+                <label>Amount in base units
+                  <input name="amount" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>
+                  <small>Enter the token’s smallest units as a whole number.</small>
+                </label>
+                <label>Token
+                  <select name="token" required>
+                    <option value="4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU">USDC</option>
+                    <option value="HzwqbKZw8HxMN6bF2yFZNrht3c2iXXzpKcFu7uBEDKtr">EURC</option>
+                    <option value="custom">Custom mint…</option>
+                  </select>
+                  <small id="token-mint">Mint: 4zMMC9srt5Ri5X14GAgXhaHii3GnPAEERYPJgZJDncDU</small>
+                </label>
+              </div>
+              <label id="custom-mint-field" hidden>Token mint
                 <input name="mint" maxlength="44" spellcheck="false" autocomplete="off" required>
-              </label>
-              <label id="amount-field">Amount in base units
-                <input name="amount" inputmode="numeric" maxlength="20" pattern="[0-9]+" required>
-                <small>Enter the token’s smallest units as a whole number.</small>
               </label>
               <label>Escrow seed
                 <span class="seed-row">
