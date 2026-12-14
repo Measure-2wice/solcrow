@@ -11,7 +11,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 body { margin: 0; }
-button, input { font: inherit; }
+button, input, select { font: inherit; }
 button { cursor: pointer; }
 button:disabled { cursor: default; opacity: .55; }
 :focus-visible { outline: 3px solid #008d82; outline-offset: 3px; }
@@ -39,10 +39,11 @@ nav button[aria-pressed="true"] { border-bottom-color: var(--accent); color: var
 .receipt { border-top: 5px solid var(--accent); }
 .panel-body > p, .receipt > p { margin-top: 7px; }
 form { display: grid; gap: 16px; margin-top: 22px; }
-label { display: grid; gap: 5px; font-size: .92rem; font-weight: 650; }
-small { font-weight: 400; }
-input { width: 100%; min-width: 0; padding: 10px; border: 1px solid #a9bcbc; border-radius: 6px; background: white; color: var(--ink); }
+label { gap: 5px; font-size: .92rem; font-weight: 650; }
+small { font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+input, select { width: 100%; min-width: 0; height: 50px; padding: 10px; border: 1px solid #a9bcbc; border-radius: 6px; background: white; color: var(--ink); }
 .seed-row { display: flex; gap: 8px; }
+.amount-row { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 12px; align-items: start; }
 .primary { padding: 11px 15px; border: 1px solid var(--accent); border-radius: 6px; background: var(--accent); color: white; font-weight: 700; }
 form .primary { justify-self: start; margin-top: 4px; }
 dl { margin-block: 18px; }

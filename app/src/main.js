@@ -49,7 +49,7 @@ function showDetails(entries) {
 
 function updateControls() {
   for (const button of tabs) button.disabled = busy;
-  for (const input of form.elements) input.disabled = busy || input.closest('label')?.hidden === true;
+  for (const input of form.elements) input.disabled = busy || input.closest('[hidden]') !== null;
   walletButton.disabled = busy;
   walletButton.textContent = account ? `Disconnect ${account.address.slice(0, 4)}…${account.address.slice(-4)}` : 'Connect Phantom';
   walletButton.title = account?.address ?? '';
@@ -76,11 +76,20 @@ function select(next) {
   byId('action-title').textContent = labels[action][0];
   byId('action-description').textContent = labels[action][1];
   byId('maker-field').hidden = !['take', 'lookup'].includes(action);
-  byId('mint-field').hidden = action !== 'make';
   byId('amount-field').hidden = action !== 'make';
   byId('generate').hidden = action !== 'make';
+  updateTokenFields();
   for (const button of tabs) button.setAttribute('aria-pressed', String(button.dataset.action === action));
   clearReview();
+}
+
+function updateTokenFields() {
+  const custom = form.elements.token.value === 'custom';
+  byId('custom-mint-field').hidden = action !== 'make' || !custom;
+  byId('token-mint').textContent = custom
+    ? 'Enter a token mint address.'
+    : `Mint: ${form.elements.token.value}`;
+  updateControls();
 }
 
 function setAccount(next) {
@@ -141,6 +150,10 @@ walletButton.addEventListener('click', () => run(async () => {
 
 for (const button of tabs) button.addEventListener('click', () => select(button.dataset.action));
 form.addEventListener('input', clearReview);
+form.elements.token.addEventListener('change', () => {
+  updateTokenFields();
+  clearReview();
+});
 byId('generate').addEventListener('click', generate);
 
 function escrowDetails(escrow) {
@@ -166,7 +179,8 @@ form.addEventListener('submit', (event) => {
     const seed = integer(data.get('seed'), 'Escrow seed');
     const input = { maker, seed };
     if (action === 'make') {
-      input.mint = address(data.get('mint').trim());
+      const mint = data.get('token') === 'custom' ? data.get('mint') : data.get('token');
+      input.mint = address(mint.trim());
       input.amount = integer(data.get('amount'), 'Amount', true);
     } else if (action === 'take') {
       input.taker = signer.address;
